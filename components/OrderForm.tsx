@@ -6,8 +6,7 @@ export default function OrderForm(){
   e.preventDefault();setBusy(true);setError("");
   const form=e.currentTarget; const data=Object.fromEntries(new FormData(form).entries());
   try{
-   const res=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-   const json=await res.json(); if(!res.ok) throw new Error(json.error||"Could not place order.");
+      const json=await res.json(); if(!res.ok) throw new Error(json.error||"Could not place order.");
    setResult(json.order_number);form.reset();
   }catch(err){setError(err instanceof Error?err.message:"Something went wrong.");}
   finally{setBusy(false);}
