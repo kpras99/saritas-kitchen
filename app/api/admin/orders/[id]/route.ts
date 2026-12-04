@@ -10,11 +10,13 @@ const allowedStatuses = [
 
 export async function PATCH(
   req: Request,
-  context: Promise<{ params: { id: string } }>
+  context: {
+    params: Promise<{ id: string }>;
+  }
 ) {
   try {
-    const { params } = await context;
-    const orderId = Number(params.id);
+    const { id } = await context.params;
+    const orderId = Number(id);
 
     if (!Number.isSafeInteger(orderId) || orderId <= 0) {
       return NextResponse.json(
