@@ -5,7 +5,7 @@ export default function Home() {
    <div className="eyebrow">Fresh • Vegetarian • Homemade</div>
    <h1>Sarita's Kitchen</h1>
    <p>Ghar ka khana, delivered to your desk</p>
-   <p>Made with care by Meera, for your everyday lunch.</p>
+   <p>Made with care by Sarita, for your everyday lunch.</p>
    <a className="btn" href="#order">Order now</a>
   </header>
   <section className="section menu">
