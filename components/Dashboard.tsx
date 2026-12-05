@@ -30,6 +30,10 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [planFilter, setPlanFilter] = useState("All");
+
   const router = useRouter();
 
   const supabase = createBrowserClient(
@@ -63,18 +67,22 @@ export default function Dashboard() {
   }, []);
 
   async function update(id: number, status: string) {
-    const r = await fetch(`/api/admin/orders/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
+    try {
+      const r = await fetch(`/api/admin/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
 
-    if (!r.ok) {
-      setError("Status update failed.");
-      return;
+      if (!r.ok) {
+        setError("Status update failed.");
+        return;
+      }
+
+      await load();
+    } catch {
+      setError("Could not update order status.");
     }
-
-    load();
   }
 
   async function logout() {
@@ -91,6 +99,38 @@ export default function Dashboard() {
     router.replace("/owner-login");
     router.refresh();
   }
+
+  function whatsappLink(order: Order) {
+    let phone = order.phone.replace(/\D/g, "");
+
+    // Add India's country code when a 10-digit number is stored.
+    if (phone.length === 10) {
+      phone = "91" + phone;
+    }
+
+    const message =
+      `Hello ${order.customer_name}, regarding your Sarita's Kitchen order ${order.order_number}. Thank you for ordering with us!`;
+
+    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  }
+
+  const filteredOrders = (data?.orders ?? []).filter((o) => {
+    const term = search.trim().toLowerCase();
+
+    const matchesSearch =
+      !term ||
+      o.customer_name.toLowerCase().includes(term) ||
+      o.phone.toLowerCase().includes(term) ||
+      o.order_number.toLowerCase().includes(term);
+
+    const matchesStatus =
+      statusFilter === "All" || o.status === statusFilter;
+
+    const matchesPlan =
+      planFilter === "All" || o.plan === planFilter;
+
+    return matchesSearch && matchesStatus && matchesPlan;
+  });
 
   return (
     <>
@@ -163,6 +203,64 @@ export default function Dashboard() {
 
         {error && <p role="alert">{error}</p>}
 
+        <div style={{
+          display: "flex",
+          gap: "10px",
+          flexWrap: "wrap",
+          marginBottom: "16px"
+        }}>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, phone or order..."
+            aria-label="Search orders"
+            style={{
+              padding: "10px",
+              minWidth: "200px",
+              flex: "2",
+              border: "1px solid #ccc",
+              borderRadius: "8px"
+            }}
+          />
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            style={{
+              padding: "10px",
+              border: "1px solid #ccc",
+              borderRadius: "8px"
+            }}
+          >
+            <option value="All">All statuses</option>
+            <option value="New">New</option>
+            <option value="Confirmed">Confirmed</option>
+            <option value="Delivered">Delivered</option>
+          </select>
+
+          <select
+            value={planFilter}
+            onChange={(e) => setPlanFilter(e.target.value)}
+            aria-label="Filter by plan"
+            style={{
+              padding: "10px",
+              border: "1px solid #ccc",
+              borderRadius: "8px"
+            }}
+          >
+            <option value="All">All plans</option>
+            <option value="Trial Day">Trial Day</option>
+            <option value="Weekly">Weekly</option>
+            <option value="Monthly">Monthly</option>
+          </select>
+        </div>
+
+        <p>
+          Showing {filteredOrders.length} of {data?.orders.length ?? 0} orders
+        </p>
+
         <div className="table-wrap">
           <table>
             <thead>
@@ -173,11 +271,12 @@ export default function Dashboard() {
                 <th>Area</th>
                 <th>Time</th>
                 <th>Status</th>
+                <th>Contact</th>
               </tr>
             </thead>
 
             <tbody>
-              {data?.orders.map((o) => (
+              {filteredOrders.map((o) => (
                 <tr key={o.id}>
                   <td>
                     <b>{o.order_number}</b>
@@ -212,18 +311,43 @@ export default function Dashboard() {
                       <option>Delivered</option>
                     </select>
                   </td>
+
+                  <td>
+                    {o.phone.replace(/\D/g, "").length >= 10 ? (
+                      <a
+                        href={whatsappLink(o)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn"
+                        style={{
+                          background: "#128C7E",
+                          color: "white",
+                          textDecoration: "none",
+                          padding: "8px 12px",
+                          display: "inline-block",
+                          borderRadius: "6px"
+                        }}
+                      >
+                        WhatsApp
+                      </a>
+                    ) : (
+                      <small>Invalid phone</small>
+                    )}
+                  </td>
                 </tr>
               ))}
 
-              {data && data.orders.length === 0 && (
+              {data && filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan={6}>No orders received today yet.</td>
+                  <td colSpan={7}>
+                    No matching orders found.
+                  </td>
                 </tr>
               )}
 
               {!data && (
                 <tr>
-                  <td colSpan={6}>Loading today's orders…</td>
+                  <td colSpan={7}>Loading today's orders…</td>
                 </tr>
               )}
             </tbody>
