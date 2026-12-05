@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createBrowserClient } from "@supabase/ssr";
+import { useRouter } from "next/navigation";
 
 type Order = {
   id: number;
@@ -26,6 +28,14 @@ type Data = {
 export default function Dashboard() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const router = useRouter();
+
+  const supabase = createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
 
   async function load() {
     try {
@@ -67,6 +77,21 @@ export default function Dashboard() {
     load();
   }
 
+  async function logout() {
+    setLoggingOut(true);
+
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      setError("Logout failed. Please try again.");
+      setLoggingOut(false);
+      return;
+    }
+
+    router.replace("/owner-login");
+    router.refresh();
+  }
+
   return (
     <>
       <header className="hero">
@@ -76,7 +101,23 @@ export default function Dashboard() {
             <h1>OrderMitra</h1>
             <p>Today's lunch orders • Mumbai</p>
           </div>
-          <a href="/" className="btn">View website</a>
+
+          <div style={{
+            display: "flex",
+            gap: "10px",
+            flexWrap: "wrap"
+          }}>
+            <a href="/" className="btn">View website</a>
+
+            <button
+              type="button"
+              className="btn"
+              onClick={logout}
+              disabled={loggingOut}
+            >
+              {loggingOut ? "Logging out..." : "Logout"}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -86,10 +127,12 @@ export default function Dashboard() {
             <small>Total orders today</small>
             <strong>{data?.total ?? "—"}</strong>
           </div>
+
           <div className="stat">
             <small>Order value today</small>
             <strong>₹{(data?.value ?? 0).toLocaleString("en-IN")}</strong>
           </div>
+
           <div className="stat">
             <small>Last refresh</small>
             <strong style={{ fontSize: "1rem" }}>
@@ -101,6 +144,7 @@ export default function Dashboard() {
 
       <section className="section panel">
         <h2>Orders by plan</h2>
+
         <div className="plan-grid">
           {["Trial Day", "Weekly", "Monthly"].map((p) => (
             <div className="plan" key={p}>
@@ -131,6 +175,7 @@ export default function Dashboard() {
                 <th>Status</th>
               </tr>
             </thead>
+
             <tbody>
               {data?.orders.map((o) => (
                 <tr key={o.id}>
@@ -139,19 +184,23 @@ export default function Dashboard() {
                     <br />
                     <small>₹{o.amount}</small>
                   </td>
+
                   <td>
                     {o.customer_name}
                     <br />
                     <small>{o.phone}</small>
                   </td>
+
                   <td>{o.plan}</td>
                   <td>{o.delivery_area}</td>
+
                   <td>
                     {new Date(o.created_at).toLocaleTimeString(
                       "en-IN",
                       { hour: "2-digit", minute: "2-digit" }
                     )}
                   </td>
+
                   <td>
                     <select
                       value={o.status}
